@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String
+  role          Role      @default(VIEWER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  auditLogs     AuditLog[]
+}
+
+enum Role {
+  ADMIN
+  VIEWER
+}
+
+model BidSource {
+  id            String        @id @default(cuid())
+  name          String
+  url           String
+  type          SourceType
+  schedule      String        @default("0 */6 * * *")
+  enabled       Boolean       @default(true)
+  lastCheckedAt DateTime?
+  lastStatus    String?
+  errorCount    Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  opportunities Opportunity[]
+}
+
+enum SourceType {
+  RSS
+  WEB_PAGE
+  PROCUREMENT_PORTAL
+  MANUAL
+}
+
+model Opportunity {
+  id              String          @id @default(cuid())
+  title           String
+  description     String          @db.Text
+  sourceId        String
+  source          BidSource       @relation(fields: [sourceId], references: [id])
+  sourceUrl       String
+  publishedAt     DateTime?
+  deadline        DateTime?
+  organization    String?
+  location        String?
+  category        String?
+  status          OpportunityStatus @default(NEW)
+  dedupHash       String          @unique
+  firstSeenAt     DateTime        @default(now())
+  lastCheckedAt   DateTime        @default(now())
+  rawContent      String?         @db.Text
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  matchResult     MatchResult?
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+}
+
+enum OpportunityStatus {
+  NEW
+  REVIEWING
+  PURSUING
+  IGNORED
+  ARCHIVED
+  CLOSED
+}
+
+model MatchResult {
+  id                String      @id @default(cuid())
+  opportunityId     String      @unique
+  opportunity       Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  score             Int
+  primaryReason     String
+  matchedTerms      String[]
+  unmatchedAreas    String[]
+  recommendation    Recommendation
+  aiSummary         String?     @db.Text
+  aiRelevance       String?     @db.Text
+  aiKeyRequirements String[]
+  aiProjectType     String?
+  aiRisks           String[]
+  aiPursuit         String?
+  scoredAt          DateTime    @default(now())
+}
+
+enum Recommendation {
+  PURSUE
+  REVIEW
+  IGNORE
+}
+
+model Notification {
+  id              String              @id @default(cuid())
+  opportunityId   String
+  opportunity     Opportunity         @relation(fields: [opportunityId], references: [id])
+  channel         NotificationChannel
+  recipient       String
+  subject         String
+  body            String              @db.Text
+  status          NotificationStatus  @default(PENDING)
+  sentAt          DateTime?
+  error           String?
+  createdAt       DateTime            @default(now())
+}
+
+enum NotificationChannel {
+  EMAIL
+  SLACK
+  SMS
+  IN_APP
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model CapabilityRule {
+  id          String  @id @default(cuid())
+  keyword     String
+  weight      Float   @default(1.0)
+  area        String
+  active      Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id              String       @id @default(cuid())
+  userId          String?
+  user            User?        @relation(fields: [userId], references: [id])
+  opportunityId   String?
+  opportunity     Opportunity? @relation(fields: [opportunityId], references: [id])
+  action          String
+  details         String?      @db.Text
+  createdAt       DateTime     @default(now())
+}
