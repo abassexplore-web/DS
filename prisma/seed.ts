@@ -1,7 +1,10 @@
 import { PrismaClient, SourceType, Role } from '@prisma/client'
+import { PrismaPg } from '@prisma/adapter-pg'
 import bcrypt from 'bcryptjs'
 
-const prisma = new PrismaClient()
+const connectionString = process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/bid_intelligence'
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) } as any)
 
 const CAPABILITY_RULES = [
   // Service & Experience Design
