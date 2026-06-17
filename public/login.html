@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --surface-2: #1a1a24;
+      --border: #2a2a3a;
+      --border-focus: #6366f1;
+      --text: #f0f0f8;
+      --text-muted: #8888aa;
+      --text-subtle: #55556a;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --error: #f43f5e;
+      --warning: #f59e0b;
+      --success: #10b981;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Ambient background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 20% 20%, rgba(99,102,241,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 60% at 80% 80%, rgba(139,92,246,0.06) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 40px;
+      position: relative;
+      z-index: 1;
+      box-shadow:
+        0 0 0 1px rgba(99,102,241,0.05),
+        0 32px 80px rgba(0,0,0,0.5),
+        0 8px 32px rgba(0,0,0,0.3);
+      animation: fadeUp 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Header */
+    .header { margin-bottom: 32px; }
+
+    .logo {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 16px rgba(99,102,241,0.3);
+    }
+
+    .logo svg { width: 20px; height: 20px; fill: white; }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.4px;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* AI hint bubble */
+    .ai-hint {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 20px;
+      display: none;
+      animation: slideIn 0.25s var(--transition);
+    }
+
+    .ai-hint.visible { display: block; }
+    .ai-hint.error   { border-left-color: var(--error); }
+    .ai-hint.warn    { border-left-color: var(--warning); }
+    .ai-hint.success { border-left-color: var(--success); }
+
+    .ai-hint strong { color: var(--text); font-weight: 500; }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Form */
+    .form { display: flex; flex-direction: column; gap: 16px; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+
+    .field-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.01em;
+    }
+
+    .field-action {
+      font-size: 12px;
+      color: var(--accent);
+      text-decoration: none;
+      cursor: pointer;
+      background: none; border: none;
+      padding: 0;
+      font-family: inherit;
+      transition: color var(--transition);
+      display: none;
+    }
+
+    .field-action:hover { color: var(--accent-hover); }
+    .field-action.visible { display: block; }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    input[type="email"],
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 40px 11px 14px;
+      font-size: 15px;
+      color: var(--text);
+      font-family: inherit;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+      -webkit-appearance: none;
+    }
+
+    input::placeholder { color: var(--text-subtle); }
+
+    input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+      background: #14141f;
+    }
+
+    input.valid   { border-color: var(--success); }
+    input.invalid { border-color: var(--error); }
+    input.valid:focus   { box-shadow: 0 0 0 3px rgba(16,185,129,0.12); }
+    input.invalid:focus { box-shadow: 0 0 0 3px rgba(244,63,94,0.12); }
+
+    .input-icon {
+      position: absolute;
+      right: 12px;
+      width: 18px; height: 18px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+
+    .input-icon.visible { opacity: 1; }
+
+    .toggle-pw {
+      position: absolute;
+      right: 12px;
+      background: none; border: none;
+      cursor: pointer;
+      color: var(--text-subtle);
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      transition: color var(--transition);
+    }
+
+    .toggle-pw:hover { color: var(--text-muted); }
+    .toggle-pw svg { width: 16px; height: 16px; }
+
+    /* Password strength */
+    .strength-bar {
+      height: 3px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 2px;
+      transition: opacity var(--transition);
+      opacity: 0;
+    }
+
+    .strength-bar.visible { opacity: 1; }
+
+    .strength-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.35s cubic-bezier(0.4,0,0.2,1), background 0.35s ease;
+      width: 0%;
+    }
+
+    .strength-label {
+      font-size: 11px;
+      color: var(--text-subtle);
+      text-align: right;
+      margin-top: 3px;
+      min-height: 14px;
+      transition: color var(--transition);
+    }
+
+    /* Inline validation message */
+    .field-msg {
+      font-size: 12px;
+      color: var(--error);
+      min-height: 16px;
+      transition: opacity var(--transition);
+      opacity: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .field-msg.visible { opacity: 1; }
+    .field-msg.success { color: var(--success); }
+
+    .field-msg svg { width: 12px; height: 12px; flex-shrink: 0; }
+
+    /* Submit */
+    .btn-submit {
+      margin-top: 4px;
+      width: 100%;
+      padding: 13px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 15px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      letter-spacing: -0.1px;
+      transition: background var(--transition), transform var(--transition), box-shadow var(--transition), opacity var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-submit:hover:not(:disabled) {
+      background: var(--accent-hover);
+      box-shadow: 0 4px 20px rgba(99,102,241,0.35);
+      transform: translateY(-1px);
+    }
+
+    .btn-submit:active:not(:disabled) { transform: translateY(0); }
+
+    .btn-submit:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-submit .btn-text { transition: opacity 0.15s; }
+    .btn-submit .btn-spinner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .btn-submit.loading .btn-text   { opacity: 0; }
+    .btn-submit.loading .btn-spinner { opacity: 1; }
+
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Success state */
+    .card.success-state .form-area {
+      animation: fadeOut 0.3s forwards;
+    }
+
+    .success-overlay {
+      display: none;
+      text-align: center;
+      padding: 12px 0;
+      animation: fadeUp 0.4s forwards;
+    }
+
+    .success-overlay.visible { display: block; }
+
+    .success-icon {
+      width: 56px; height: 56px;
+      background: rgba(16,185,129,0.12);
+      border: 1.5px solid rgba(16,185,129,0.3);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+    }
+
+    .success-icon svg { width: 24px; height: 24px; stroke: var(--success); }
+
+    .success-overlay h2 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .success-overlay p {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    @keyframes fadeOut {
+      to { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-subtle);
+    }
+
+    .footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color var(--transition);
+    }
+
+    .footer a:hover { color: var(--accent-hover); }
+
+    /* Shake animation on error */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%       { transform: translateX(-6px); }
+      40%       { transform: translateX(6px); }
+      60%       { transform: translateX(-4px); }
+      80%       { transform: translateX(4px); }
+    }
+
+    .shake { animation: shake 0.4s ease; }
+
+    /* Focus ring for keyboard nav */
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    input:focus-visible { outline: none; }
+  </style>
+</head>
+<body>
+
+<div class="card" id="card" role="main">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+    </div>
+    <h1>Welcome back</h1>
+    <p class="subtitle">Sign in to continue — we'll keep you moving.</p>
+  </div>
+
+  <!-- AI hint -->
+  <div class="ai-hint" id="aiHint" role="status" aria-live="polite"></div>
+
+  <div class="form-area">
+    <form class="form" id="loginForm" novalidate autocomplete="on">
+
+      <!-- Email -->
+      <div class="field">
+        <div class="field-header">
+          <label for="email">Email</label>
+        </div>
+        <div class="input-wrap">
+          <input
+            type="email"
+            id="email"
+            name="email"
+            placeholder="you@example.com"
+            autocomplete="email"
+            inputmode="email"
+            spellcheck="false"
+            autocapitalize="none"
+            aria-describedby="emailMsg"
+          />
+          <svg class="input-icon" id="emailIcon" viewBox="0 0 20 20" aria-hidden="true"></svg>
+        </div>
+        <div class="field-msg" id="emailMsg" role="alert"></div>
+      </div>
+
+      <!-- Password -->
+      <div class="field">
+        <div class="field-header">
+          <label for="password">Password</label>
+          <button type="button" class="field-action" id="forgotBtn" aria-label="Forgot your password?">
+            Forgot password?
+          </button>
+        </div>
+        <div class="input-wrap">
+          <input
+            type="password"
+            id="password"
+            name="password"
+            placeholder="Your password"
+            autocomplete="current-password"
+            aria-describedby="passwordMsg"
+          />
+          <button type="button" class="toggle-pw" id="togglePw" aria-label="Show password" aria-pressed="false">
+            <svg id="eyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+        <div class="strength-bar" id="strengthBar" aria-hidden="true">
+          <div class="strength-fill" id="strengthFill"></div>
+        </div>
+        <div class="strength-label" id="strengthLabel" aria-live="polite"></div>
+        <div class="field-msg" id="passwordMsg" role="alert"></div>
+      </div>
+
+      <button type="submit" class="btn-submit" id="submitBtn" aria-label="Sign in">
+        <span class="btn-text">Sign in</span>
+        <span class="btn-spinner" aria-hidden="true"><span class="spinner"></span></span>
+      </button>
+
+    </form>
+  </div>
+
+  <!-- Success overlay -->
+  <div class="success-overlay" id="successOverlay" aria-live="polite">
+    <div class="success-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"/>
+      </svg>
+    </div>
+    <h2>You're in!</h2>
+    <p>Redirecting you now…</p>
+  </div>
+
+  <div class="footer">
+    Don't have an account? <a href="#" role="button">Create one free</a>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ── State ── */
+  const state = {
+    emailTouched: false,
+    passwordTouched: false,
+    failedAttempts: 0,
+    passwordVisible: false,
+    lastEmailVal: '',
+    lastPasswordVal: '',
+    typingTimer: null,
+  };
+
+  /* ── DOM refs ── */
+  const $ = id => document.getElementById(id);
+  const emailInput    = $('email');
+  const passwordInput = $('password');
+  const emailMsg      = $('emailMsg');
+  const passwordMsg   = $('passwordMsg');
+  const emailIcon     = $('emailIcon');
+  const aiHint        = $('aiHint');
+  const strengthBar   = $('strengthBar');
+  const strengthFill  = $('strengthFill');
+  const strengthLabel = $('strengthLabel');
+  const forgotBtn     = $('forgotBtn');
+  const togglePw      = $('togglePw');
+  const eyeIcon       = $('eyeIcon');
+  const submitBtn     = $('submitBtn');
+  const form          = $('loginForm');
+  const card          = $('card');
+  const successOverlay = $('successOverlay');
+
+  /* ── SVG helpers ── */
+  const checkSVG = `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="2 6 5 9 10 3"/></svg>`;
+  const crossSVG = `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>`;
+
+  const validIconSVG = `<svg viewBox="0 0 20 20" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round"><polyline points="4 10 8 14 16 6"/></svg>`;
+  const invalidIconSVG = `<svg viewBox="0 0 20 20" fill="none" stroke="#f43f5e" stroke-width="2" stroke-linecap="round"><line x1="5" y1="5" x2="15" y2="15"/><line x1="15" y1="5" x2="5" y2="15"/></svg>`;
+
+  /* ── Validation ── */
+  function isValidEmail(v) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+  }
+
+  function emailError(v) {
+    v = v.trim();
+    if (!v) return 'Enter your email address.';
+    if (!v.includes('@')) return `Missing "@" — did you mean ${v}@...?`;
+    const [local, domain] = v.split('@');
+    if (!local) return 'There\'s nothing before the "@".';
+    if (!domain) return 'Add a domain after the "@", like gmail.com.';
+    if (!domain.includes('.')) return `"${domain}" doesn't look like a domain — try adding ".com" or similar.`;
+    if (!/^[^\s@]+\.[^\s@]{2,}$/.test(domain)) return 'That domain doesn\'t look right.';
+    return null;
+  }
+
+  function passwordStrength(v) {
+    if (!v) return { score: 0, label: '', color: '' };
+    let score = 0;
+    if (v.length >= 8)  score++;
+    if (v.length >= 12) score++;
+    if (/[A-Z]/.test(v)) score++;
+    if (/[0-9]/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    const levels = [
+      { label: '',         color: '' },
+      { label: 'Weak',     color: '#f43f5e' },
+      { label: 'Fair',     color: '#f59e0b' },
+      { label: 'Good',     color: '#6366f1' },
+      { label: 'Strong',   color: '#10b981' },
+      { label: 'Very strong', color: '#10b981' },
+    ];
+    return { score, ...levels[Math.min(score, 5)] };
+  }
+
+  function passwordError(v) {
+    if (!v) return 'Enter your password.';
+    if (v.length < 8) return `Password is ${v.length} chars — needs at least 8.`;
+    return null;
+  }
+
+  /* ── AI hint logic ── */
+  function setHint(html, type = '') {
+    aiHint.innerHTML = html;
+    aiHint.className = 'ai-hint' + (type ? ` ${type}` : '') + ' visible';
+  }
+
+  function clearHint() {
+    aiHint.className = 'ai-hint';
+  }
+
+  /* ── Field message ── */
+  function setMsg(el, html, type = 'error') {
+    el.innerHTML = html;
+    el.className = 'field-msg visible' + (type === 'success' ? ' success' : '');
+  }
+
+  function clearMsg(el) {
+    el.innerHTML = '';
+    el.className = 'field-msg';
+  }
+
+  function setIcon(el, type) {
+    if (type === 'valid')   { el.innerHTML = validIconSVG;   el.classList.add('visible'); }
+    else if (type === 'invalid') { el.innerHTML = invalidIconSVG; el.classList.add('visible'); }
+    else                   { el.innerHTML = ''; el.classList.remove('visible'); }
+  }
+
+  /* ── Email validation ── */
+  function validateEmail(eager = false) {
+    const v = emailInput.value;
+    if (!state.emailTouched && !eager) return true;
+    const err = emailError(v);
+    if (!v) {
+      emailInput.classList.remove('valid','invalid');
+      setIcon(emailIcon, 'none');
+      clearMsg(emailMsg);
+      return false;
+    }
+    if (err) {
+      emailInput.classList.remove('valid'); emailInput.classList.add('invalid');
+      setIcon(emailIcon, 'invalid');
+      setMsg(emailMsg, `${crossSVG} ${err}`);
+      return false;
+    } else {
+      emailInput.classList.remove('invalid'); emailInput.classList.add('valid');
+      setIcon(emailIcon, 'valid');
+      clearMsg(emailMsg);
+      return true;
+    }
+  }
+
+  /* ── Password validation ── */
+  function validatePassword(eager = false) {
+    const v = passwordInput.value;
+    if (!state.passwordTouched && !eager) return true;
+    const str = passwordStrength(v);
+
+    if (v) {
+      strengthBar.classList.add('visible');
+      const pct = str.score === 0 ? 0 : Math.round((str.score / 5) * 100);
+      strengthFill.style.width = pct + '%';
+      strengthFill.style.background = str.color || '#f43f5e';
+      strengthLabel.style.color = str.color || 'var(--text-subtle)';
+      strengthLabel.textContent = str.label;
+    } else {
+      strengthBar.classList.remove('visible');
+      strengthFill.style.width = '0%';
+      strengthLabel.textContent = '';
+    }
+
+    const err = passwordError(v);
+    if (!v) {
+      passwordInput.classList.remove('valid','invalid');
+      clearMsg(passwordMsg);
+      return false;
+    }
+    if (err) {
+      passwordInput.classList.remove('valid'); passwordInput.classList.add('invalid');
+      setMsg(passwordMsg, `${crossSVG} ${err}`);
+      return false;
+    } else {
+      passwordInput.classList.remove('invalid'); passwordInput.classList.add('valid');
+      clearMsg(passwordMsg);
+      return true;
+    }
+  }
+
+  /* ── Context-aware hints while typing ── */
+  function updateContextHint() {
+    if (state.failedAttempts > 0) return; // post-fail hints take priority
+    const eMail = emailInput.value.trim();
+    const pw    = passwordInput.value;
+
+    if (!eMail && !pw) { clearHint(); return; }
+
+    if (eMail && !isValidEmail(eMail)) return; // let field msg handle it
+
+    if (eMail && isValidEmail(eMail) && !pw) {
+      setHint(`Now enter your password for <strong>${eMail}</strong>.`);
+      return;
+    }
+
+    if (pw && pw.length >= 8 && pw.length < 12 && isValidEmail(eMail)) {
+      setHint(`Tip: passwords with 12+ characters are significantly harder to crack.`, 'warn');
+      return;
+    }
+
+    clearHint();
+  }
+
+  /* ── Post-fail hints (adaptive) ── */
+  function postFailHint() {
+    const n = state.failedAttempts;
+    if (n === 1) {
+      setHint(`Double-check your credentials — a typo in the email or a caps-lock slip are the most common causes.`, 'error');
+      forgotBtn.classList.add('visible');
+    } else if (n === 2) {
+      setHint(`Still no luck. If you recently changed your password, make sure you're using the new one. The <strong>Forgot password?</strong> link above can reset it instantly.`, 'warn');
+    } else {
+      setHint(`After ${n} attempts we'd recommend resetting your password — it's quick and secure. Use <strong>Forgot password?</strong> above.`, 'warn');
+    }
+  }
+
+  /* ── Toggle password visibility ── */
+  togglePw.addEventListener('click', () => {
+    state.passwordVisible = !state.passwordVisible;
+    passwordInput.type = state.passwordVisible ? 'text' : 'password';
+    togglePw.setAttribute('aria-pressed', state.passwordVisible);
+    togglePw.setAttribute('aria-label', state.passwordVisible ? 'Hide password' : 'Show password');
+    eyeIcon.innerHTML = state.passwordVisible
+      ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><line x1="1" y1="1" x2="23" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`
+      : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" fill="none"/>`;
+  });
+
+  /* ── Forgot password ── */
+  forgotBtn.addEventListener('click', () => {
+    setHint(`A reset link has been sent to <strong>${emailInput.value.trim() || 'your email'}</strong>. Check your inbox (and spam folder).`, 'success');
+  });
+
+  /* ── Input events ── */
+  emailInput.addEventListener('input', () => {
+    state.emailTouched = true;
+    validateEmail();
+    clearTimeout(state.typingTimer);
+    state.typingTimer = setTimeout(updateContextHint, 600);
+  });
+
+  emailInput.addEventListener('blur', () => {
+    state.emailTouched = true;
+    validateEmail(true);
+    updateContextHint();
+  });
+
+  passwordInput.addEventListener('input', () => {
+    state.passwordTouched = true;
+    validatePassword();
+    clearTimeout(state.typingTimer);
+    state.typingTimer = setTimeout(updateContextHint, 600);
+  });
+
+  passwordInput.addEventListener('blur', () => {
+    state.passwordTouched = true;
+    validatePassword(true);
+  });
+
+  /* Auto-focus: if email is pre-filled (e.g. browser autofill), move focus to password */
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      if (emailInput.value && isValidEmail(emailInput.value)) {
+        state.emailTouched = true;
+        validateEmail(true);
+        passwordInput.focus();
+      } else {
+        emailInput.focus();
+      }
+    }, 120);
+  });
+
+  /* ── Form submit ── */
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+
+    state.emailTouched = true;
+    state.passwordTouched = true;
+
+    const emailOk    = validateEmail(true);
+    const passwordOk = validatePassword(true);
+
+    if (!emailOk || !passwordOk) {
+      card.classList.add('shake');
+      card.addEventListener('animationend', () => card.classList.remove('shake'), { once: true });
+
+      /* Focus first invalid field */
+      if (!emailOk)    emailInput.focus();
+      else if (!passwordOk) passwordInput.focus();
+
+      /* Smart hint for empty submit */
+      if (!emailInput.value && !passwordInput.value) {
+        setHint(`Enter your email and password to sign in.`, 'error');
+      } else if (!emailOk) {
+        setHint(`Fix the email address above before continuing.`, 'error');
+      } else {
+        setHint(`Enter a valid password to proceed.`, 'error');
+      }
+      return;
+    }
+
+    /* Loading state */
+    submitBtn.classList.add('loading');
+    submitBtn.disabled = true;
+
+    /* Simulate auth request */
+    await new Promise(r => setTimeout(r, 1400));
+
+    /* Simulate a failure on first attempt to demo adaptive UX */
+    const isFirstAttempt = state.failedAttempts === 0 &&
+                           passwordInput.value !== 'demo1234!';
+
+    if (isFirstAttempt) {
+      submitBtn.classList.remove('loading');
+      submitBtn.disabled = false;
+      state.failedAttempts++;
+
+      passwordInput.classList.add('invalid');
+      setMsg(passwordMsg, `${crossSVG} Incorrect password for this account.`);
+      passwordInput.value = '';
+      validatePassword(true);
+
+      postFailHint();
+
+      /* Shake and re-focus password */
+      card.classList.add('shake');
+      card.addEventListener('animationend', () => card.classList.remove('shake'), { once: true });
+      passwordInput.focus();
+      return;
+    }
+
+    /* Success */
+    const formArea = document.querySelector('.form-area');
+    formArea.style.animation = 'fadeOut 0.25s forwards';
+    setTimeout(() => {
+      formArea.style.display = 'none';
+      successOverlay.classList.add('visible');
+      setHint(`You're signed in as <strong>${emailInput.value.trim()}</strong>. Redirecting…`, 'success');
+    }, 280);
+  });
+
+})();
+</script>
+</body>
+</html>
