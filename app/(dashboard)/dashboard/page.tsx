@@ -1,255 +1,168 @@
-import { prisma } from '@/lib/prisma'
-import { formatDate, scoreColor, recommendationColor } from '@/lib/utils'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import Link from 'next/link'
-import {
-  TrendingUp,
-  Clock,
-  AlertTriangle,
-  CheckCircle,
-  Globe,
-  Bell,
-  RefreshCw,
-} from 'lucide-react'
-import { ScanButton } from '@/components/dashboard/scan-button'
+import { TopBar } from '@/components/layout/topbar'
+import { ScoreRing } from '@/components/ui/score-ring'
+import { RecBadge, PBadge } from '@/components/ui/pursuit-badge'
+import { opportunities, competitors, pipelineByStage, fmt, fmtDate, daysTo } from '@/lib/pursuit-data'
+import { TrendingUp, Clock, Zap, Scale, Lightbulb, ArrowRight, ArrowUp, ArrowDown, Brain, Sparkles } from 'lucide-react'
 
-export const dynamic = 'force-dynamic'
+export default function DashboardPage() {
+  const kpis = [
+    { label: 'Active opportunities', value: '56', delta: '+8', up: true, sub: 'this quarter' },
+    { label: 'Pipeline value', value: '$237M', delta: '+12%', up: true, sub: 'weighted $94M' },
+    { label: 'Win rate', value: '54%', delta: '+6 pts', up: true, sub: 'trailing 12 mo' },
+    { label: 'Avg. contract value', value: '$7.4M', delta: '-3%', up: false, sub: 'vs. last quarter' },
+  ]
 
-export default async function DashboardPage() {
-  const [
-    totalOpportunities,
-    newMatches,
-    highScoring,
-    expiringSoon,
-    sourceStatuses,
-    recentOpportunities,
-    notificationStats,
-    weeklyTrend,
-  ] = await Promise.all([
-    prisma.opportunity.count(),
-    prisma.opportunity.count({ where: { status: 'NEW' } }),
-    prisma.opportunity.count({
-      where: { matchResult: { score: { gte: 70 } } },
-    }),
-    prisma.opportunity.count({
-      where: {
-        deadline: { lte: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), gte: new Date() },
-      },
-    }),
-    prisma.bidSource.findMany({
-      select: { id: true, name: true, enabled: true, lastCheckedAt: true, lastStatus: true, errorCount: true },
-      orderBy: { lastCheckedAt: 'desc' },
-      take: 5,
-    }),
-    prisma.opportunity.findMany({
-      where: { matchResult: { score: { gte: 40 } } },
-      include: { matchResult: true, source: { select: { name: true } } },
-      orderBy: { firstSeenAt: 'desc' },
-      take: 8,
-    }),
-    prisma.notification.groupBy({
-      by: ['status'],
-      _count: { id: true },
-    }),
-    prisma.opportunity.count({
-      where: { firstSeenAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
-    }),
-  ])
-
-  const sentNotifications = notificationStats.find((s) => s.status === 'SENT')?._count.id || 0
+  const recommended = opportunities.filter(o => o.rec === 'pursue').sort((a, b) => b.score - a.score).slice(0, 3)
+  const maxStage = Math.max(...pipelineByStage.map(s => s.value))
+  const closingSoon = opportunities.filter(o => daysTo(o.closes) <= 18).sort((a, b) => daysTo(a.closes) - daysTo(b.closes)).slice(0, 4)
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-sm text-gray-500 mt-1">Bid opportunity intelligence overview</p>
-        </div>
-        <ScanButton />
-      </div>
+    <>
+      <TopBar title="Dashboard" sub="Your bid pipeline at a glance" />
+      <div className="fade-in" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 22 }}>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-3">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <TrendingUp className="h-5 w-5 text-blue-600" />
-              </div>
-              <span className="text-xs text-gray-400">Total</span>
+        {/* AI strategy brief */}
+        <section className="ai-surface card" style={{ borderRadius: 12, padding: '22px 26px', display: 'flex', gap: 22, alignItems: 'center' }}>
+          <div style={{ width: 52, height: 52, borderRadius: 12, background: 'var(--purple)', color: '#fff', display: 'grid', placeItems: 'center', flexShrink: 0, boxShadow: 'var(--sh-md)' }}>
+            <Sparkles size={26} strokeWidth={1.75} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div className="ai-chip" style={{ marginBottom: 7 }}><Brain size={13} strokeWidth={1.75} /> AI strategy brief · today</div>
+            <div style={{ fontSize: 16.5, fontWeight: 700, letterSpacing: '-.01em', lineHeight: 1.35 }}>
+              3 high-probability pursuits worth <strong style={{ color: 'var(--purple-700)' }}>$30.1M</strong> closing in the next 21 days. The CRA cloud RFQ is your strongest fit at <strong style={{ color: 'var(--success-700)' }}>92</strong> — incumbent advantage and cleared team ready.
             </div>
-            <p className="text-3xl font-bold text-gray-900">{totalOpportunities}</p>
-            <p className="text-sm text-gray-500 mt-1">Opportunities tracked</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-3">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <CheckCircle className="h-5 w-5 text-green-600" />
-              </div>
-              <span className="text-xs text-gray-400">High Match</span>
+            <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+              <Link href="/discovery" className="btn btn-primary btn-sm">Review pursuits <ArrowRight size={16} strokeWidth={1.75} /></Link>
+              <Link href="/analytics" className="btn btn-outline btn-sm">See forecast</Link>
             </div>
-            <p className="text-3xl font-bold text-gray-900">{highScoring}</p>
-            <p className="text-sm text-gray-500 mt-1">Score ≥ 70 (Pursue)</p>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-3">
-              <div className="p-2 bg-yellow-100 rounded-lg">
-                <Clock className="h-5 w-5 text-yellow-600" />
+        {/* KPIs */}
+        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16 }}>
+          {kpis.map((k, i) => (
+            <div key={k.label} className="card" style={{ padding: 18 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <span style={{ width: 34, height: 34, borderRadius: 9, background: 'var(--purple-50)', color: 'var(--purple)', display: 'grid', placeItems: 'center' }}>
+                  {i === 0 ? <Zap size={19} strokeWidth={1.75} /> : i === 1 ? <TrendingUp size={19} strokeWidth={1.75} /> : i === 2 ? <ArrowUp size={19} strokeWidth={1.75} /> : <Scale size={19} strokeWidth={1.75} />}
+                </span>
+                <span className={`badge badge-${k.up ? 'green' : 'red'}`} style={{ fontSize: 11 }}>
+                  {k.up ? <ArrowUp size={11} /> : <ArrowDown size={11} />}{k.delta}
+                </span>
               </div>
-              <span className="text-xs text-gray-400">Urgent</span>
+              <div style={{ fontSize: 28, fontWeight: 800, marginTop: 14, letterSpacing: '-.02em' }}>{k.value}</div>
+              <div style={{ fontSize: 13, color: 'var(--gray-900)', fontWeight: 600, marginTop: 2 }}>{k.label}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--gray-500)' }}>{k.sub}</div>
             </div>
-            <p className="text-3xl font-bold text-gray-900">{expiringSoon}</p>
-            <p className="text-sm text-gray-500 mt-1">Closing in 14 days</p>
-          </CardContent>
-        </Card>
+          ))}
+        </section>
 
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-3">
-              <div className="p-2 bg-purple-100 rounded-lg">
-                <Bell className="h-5 w-5 text-purple-600" />
+        <section style={{ display: 'grid', gridTemplateColumns: '1.55fr 1fr', gap: 18, alignItems: 'start' }}>
+          {/* AI recommended pursuits */}
+          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid var(--gray-100)' }}>
+              <div>
+                <h3 className="section-title">AI-recommended pursuits</h3>
+                <div style={{ fontSize: 12.5, color: 'var(--gray-600)', marginTop: 1 }}>Ranked by win probability × strategic value</div>
               </div>
-              <span className="text-xs text-gray-400">Alerts sent</span>
+              <Link href="/discovery" className="btn btn-ghost btn-sm">View all <ArrowRight size={15} strokeWidth={1.75} /></Link>
             </div>
-            <p className="text-3xl font-bold text-gray-900">{sentNotifications}</p>
-            <p className="text-sm text-gray-500 mt-1">Notifications sent</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Recent Matches */}
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Recent High-Value Matches</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {recentOpportunities.length === 0 ? (
-                <div className="p-6 text-center text-gray-400 text-sm">
-                  No opportunities found yet. Add sources and run a scan.
-                </div>
-              ) : (
-                <div className="divide-y">
-                  {recentOpportunities.map((opp) => (
-                    <Link
-                      key={opp.id}
-                      href={`/opportunities/${opp.id}`}
-                      className="flex items-start gap-4 p-4 hover:bg-gray-50 transition-colors"
-                    >
-                      <div
-                        className={`text-center min-w-[48px] px-2 py-1 rounded-lg text-sm font-bold ${scoreColor(opp.matchResult?.score || 0)}`}
-                      >
-                        {opp.matchResult?.score ?? '—'}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 truncate">{opp.title}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">
-                          {opp.source.name} · {formatDate(opp.publishedAt)}
-                        </p>
-                      </div>
-                      {opp.matchResult && (
-                        <span
-                          className={`text-xs px-2 py-1 rounded-full font-medium whitespace-nowrap ${recommendationColor(opp.matchResult.recommendation)}`}
-                        >
-                          {opp.matchResult.recommendation}
-                        </span>
-                      )}
-                    </Link>
-                  ))}
-                </div>
-              )}
-              {recentOpportunities.length > 0 && (
-                <div className="p-4 border-t">
-                  <Link
-                    href="/opportunities"
-                    className="text-sm text-blue-600 hover:underline"
-                  >
-                    View all opportunities →
-                  </Link>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Source Status & Stats */}
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Globe className="h-4 w-4" />
-                Source Status
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {sourceStatuses.length === 0 ? (
-                <div className="p-4 text-center text-sm text-gray-400">
-                  No sources configured.{' '}
-                  <Link href="/sources" className="text-blue-600 hover:underline">
-                    Add one →
-                  </Link>
-                </div>
-              ) : (
-                <div className="divide-y">
-                  {sourceStatuses.map((source) => (
-                    <div key={source.id} className="p-3 flex items-start gap-3">
-                      <div
-                        className={`mt-1 h-2 w-2 rounded-full flex-shrink-0 ${
-                          !source.enabled
-                            ? 'bg-gray-300'
-                            : source.errorCount > 0
-                            ? 'bg-red-400'
-                            : source.lastCheckedAt
-                            ? 'bg-green-400'
-                            : 'bg-yellow-400'
-                        }`}
-                      />
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-gray-800 truncate">{source.name}</p>
-                        <p className="text-xs text-gray-400 mt-0.5">
-                          {source.lastCheckedAt
-                            ? `Checked ${formatDate(source.lastCheckedAt)}`
-                            : 'Never checked'}
-                        </p>
-                      </div>
+            <div>
+              {recommended.map((o, i) => (
+                <Link key={o.id} href={`/discovery/${o.id}`}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 16, padding: '16px 20px', textDecoration: 'none',
+                    borderTop: i ? '1px solid var(--gray-100)' : 'none', background: '#fff', transition: 'background .12s', color: 'inherit',
+                  }}
+                  onMouseEnter={(e: any) => e.currentTarget.style.background = 'var(--white-400)'}
+                  onMouseLeave={(e: any) => e.currentTarget.style.background = '#fff'}>
+                  <ScoreRing value={o.score} size={56} stroke={6} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
+                      <PBadge tone="gray">{o.type}</PBadge>
+                      <PBadge tone="purple">{o.category}</PBadge>
+                      <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>· closes {fmtDate(o.closes)}</span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                    <div style={{ fontWeight: 700, fontSize: 14.5, lineHeight: 1.3, marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.title}</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--gray-600)' }}>{o.agency} · {fmt(o.value)}</div>
+                  </div>
+                  <ArrowRight size={18} strokeWidth={1.75} style={{ color: 'var(--gray-400)', flexShrink: 0 }} />
+                </Link>
+              ))}
+            </div>
+          </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">This Week</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">New opportunities</span>
-                  <span className="font-semibold">{weeklyTrend}</span>
+          {/* Pipeline funnel */}
+          <div className="card" style={{ padding: 20 }}>
+            <h3 className="section-title" style={{ marginBottom: 3 }}>Pipeline by stage</h3>
+            <div style={{ fontSize: 12.5, color: 'var(--gray-600)', marginBottom: 18 }}>56 active · $237M total</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {pipelineByStage.map(s => (
+                <div key={s.stage}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 5 }}>
+                    <span style={{ fontWeight: 600 }}>{s.stage} <span style={{ color: 'var(--gray-500)', fontWeight: 400 }}>· {s.count}</span></span>
+                    <span style={{ fontWeight: 700 }}>{fmt(s.value)}</span>
+                  </div>
+                  <div style={{ height: 9, background: 'var(--purple-50)', borderRadius: 6, overflow: 'hidden' }}>
+                    <div style={{ width: `${s.value / maxStage * 100}%`, height: '100%', borderRadius: 6, background: 'linear-gradient(90deg, var(--purple-700), var(--purple-400))' }} />
+                  </div>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Alerts sent</span>
-                  <span className="font-semibold">{sentNotifications}</span>
+              ))}
+            </div>
+            <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--gray-100)', display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, color: 'var(--gray-600)' }}>
+              <Lightbulb size={16} strokeWidth={1.75} style={{ color: 'var(--warning)' }} />
+              <span>Conversion from Pursuing→Proposal is up 9 pts this quarter.</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Lower row: deadlines + competitor watch */}
+        <section style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+          <div className="card" style={{ padding: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <h3 className="section-title">Closing soon</h3>
+              <span className="badge badge-amber"><Clock size={12} strokeWidth={1.75} />Next 14 days</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {closingSoon.map(o => (
+                <Link key={o.id} href={`/discovery/${o.id}`} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', textDecoration: 'none', color: 'inherit' }}>
+                  <div style={{ width: 44, textAlign: 'center', flexShrink: 0 }}>
+                    <div style={{ fontSize: 19, fontWeight: 800, color: daysTo(o.closes) <= 10 ? 'var(--red)' : 'var(--gray-900)', lineHeight: 1 }}>{daysTo(o.closes)}</div>
+                    <div style={{ fontSize: 10, color: 'var(--gray-500)', fontWeight: 600 }}>DAYS</div>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.title}</div>
+                    <div style={{ fontSize: 12, color: 'var(--gray-600)' }}>{o.portal} · {fmt(o.value)}</div>
+                  </div>
+                  <RecBadge rec={o.rec} sm />
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <h3 className="section-title">Competitor watch</h3>
+              <Link href="/intel" className="btn btn-ghost btn-sm">Details <ArrowRight size={15} strokeWidth={1.75} /></Link>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {competitors.slice(0, 4).map(c => (
+                <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--white-500)', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 12, color: 'var(--gray-700)' }}>{c.name.slice(0, 2)}</div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13.5 }}>{c.name}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--gray-600)' }}>{c.wins} wins · {Math.round(c.winRate * 100)}% rate</div>
+                  </div>
+                  <span className={`badge badge-${c.trend === 'up' ? 'red' : c.trend === 'down' ? 'green' : 'gray'}`}>
+                    {c.trend === 'up' ? 'Gaining' : c.trend === 'down' ? 'Cooling' : 'Steady'}
+                  </span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">New / Unreviewed</span>
-                  <span className="font-semibold text-blue-600">{newMatches}</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              ))}
+            </div>
+          </div>
+        </section>
       </div>
-    </div>
+    </>
   )
 }
