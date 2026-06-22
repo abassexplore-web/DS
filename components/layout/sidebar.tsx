@@ -2,65 +2,87 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  LayoutDashboard,
-  Search,
-  Globe,
-  Settings,
-  Bell,
-  BookOpen,
-  LogOut,
-  Radar,
+  LayoutDashboard, Search, Target, Layers, FileText,
+  Swords, Tag, BarChart2, Settings,
+  ChevronLeft, ChevronRight,
 } from 'lucide-react'
-import { signOut } from 'next-auth/react'
-import { cn } from '@/lib/utils'
+import { useState } from 'react'
 
-const navItems = [
+const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/opportunities', label: 'Opportunities', icon: Search },
-  { href: '/sources', label: 'Sources', icon: Globe },
-  { href: '/rules', label: 'Rules & Keywords', icon: BookOpen },
-  { href: '/notifications', label: 'Notifications', icon: Bell },
+  { href: '/discovery', label: 'Bid discovery', icon: Search },
+  { href: '/qualification', label: 'Qualification', icon: Target },
+  { href: '/sources', label: 'Bid sources', icon: Layers },
+  { href: '/copilot', label: 'Proposal co-pilot', icon: FileText, ai: true },
+  { href: '/intel', label: 'Competitive intel', icon: Swords },
+  { href: '/pricing', label: 'Pricing', icon: Tag },
+  { href: '/analytics', label: 'Analytics', icon: BarChart2 },
   { href: '/settings', label: 'Settings', icon: Settings },
 ]
 
 export function Sidebar() {
   const pathname = usePathname()
+  const [collapsed, setCollapsed] = useState(false)
+
+  const w = collapsed ? 'var(--nav-w-collapsed)' : 'var(--nav-w)'
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-50 w-64 bg-gray-900 text-white flex flex-col">
-      <div className="flex items-center gap-3 px-6 py-5 border-b border-gray-700">
-        <Radar className="h-6 w-6 text-blue-400" />
-        <div>
-          <p className="font-bold text-sm leading-tight">Bid Intelligence</p>
-          <p className="text-xs text-gray-400">Platform</p>
-        </div>
+    <aside style={{
+      width: w, background: 'var(--purple-900)', color: '#fff',
+      display: 'flex', flexDirection: 'column', flexShrink: 0,
+      position: 'sticky', top: 0, height: '100vh',
+      transition: 'width .18s ease', zIndex: 20,
+    }}>
+      {/* Brand */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 18px 16px', height: 'var(--topbar-h)' }}>
+        <div style={{
+          width: 30, height: 30, borderRadius: 8, background: 'rgb(255,69,56)', color: '#fff',
+          display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 17, flexShrink: 0,
+          boxShadow: '0 2px 8px rgba(227,25,55,.4)',
+        }}>P</div>
+        {!collapsed && (
+          <div style={{ lineHeight: 1.05 }}>
+            <div style={{ fontWeight: 800, fontSize: 16, letterSpacing: '-.01em' }}>PursuitIQ</div>
+            <div style={{ fontSize: 10.5, color: 'var(--purple-300)', fontWeight: 600, letterSpacing: '.04em' }}>BID INTELLIGENCE</div>
+          </div>
+        )}
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-1">
-        {navItems.map(({ href, label, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className={cn(
-              'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-              pathname === href || pathname.startsWith(href + '/')
-                ? 'bg-blue-600 text-white'
-                : 'text-gray-400 hover:bg-gray-800 hover:text-white'
-            )}
-          >
-            <Icon className="h-4 w-4" />
-            {label}
-          </Link>
-        ))}
+      <nav style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 12px', flex: 1 }}>
+        {NAV.map(({ href, label, icon: Icon, ai }) => {
+          const on = pathname === href || pathname.startsWith(href + '/')
+          return (
+            <Link key={href} href={href} title={label} style={{
+              display: 'flex', alignItems: 'center', gap: 12,
+              padding: collapsed ? '11px 0' : '10px 12px',
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              borderRadius: 8, textDecoration: 'none',
+              background: on ? 'rgba(255,255,255,.12)' : 'transparent',
+              color: on ? '#fff' : 'var(--purple-200)',
+              fontSize: 14, fontWeight: on ? 700 : 600,
+              position: 'relative', transition: 'background .12s',
+            }}>
+              {on && <span style={{ position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 3, background: 'var(--red)' }} />}
+              <Icon size={20} strokeWidth={1.75} />
+              {!collapsed && <span style={{ flex: 1 }}>{label}</span>}
+              {!collapsed && ai && (
+                <span className="ai-chip" style={{ background: 'rgba(158,131,245,.22)', color: '#CBC3E6', padding: '2px 7px', fontSize: 9 }}>AI</span>
+              )}
+            </Link>
+          )
+        })}
       </nav>
 
-      <div className="px-3 py-4 border-t border-gray-700">
-        <button
-          onClick={() => signOut({ callbackUrl: '/login' })}
-          className="flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-sm font-medium text-gray-400 hover:bg-gray-800 hover:text-white transition-colors"
-        >
-          <LogOut className="h-4 w-4" />
-          Sign Out
+      <div style={{ padding: 12, borderTop: '1px solid rgba(255,255,255,.1)' }}>
+        <button onClick={() => setCollapsed(c => !c)}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 12, width: '100%',
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            padding: collapsed ? '10px 0' : '9px 12px', borderRadius: 8, border: 'none',
+            background: 'transparent', color: 'var(--purple-300)', fontSize: 13, fontWeight: 600,
+          }}>
+          {collapsed ? <ChevronRight size={18} strokeWidth={1.75} /> : <ChevronLeft size={18} strokeWidth={1.75} />}
+          {!collapsed && <span>Collapse</span>}
         </button>
       </div>
     </aside>

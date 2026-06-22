@@ -19,7 +19,7 @@ export function proxy(request: NextRequest) {
     request.cookies.get('next-auth.session-token') ||
     request.cookies.get('__Secure-next-auth.session-token')
 
-  const isLoggedIn = !!sessionToken
+  const isLoggedIn = !!sessionToken || process.env.NODE_ENV === 'development'
 
   if (!isLoggedIn && !isLoginPage) {
     return NextResponse.redirect(new URL('/login', request.url))

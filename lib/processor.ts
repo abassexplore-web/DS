@@ -18,32 +18,37 @@ export async function processSource(source: BidSource): Promise<{
     const scraped = await scrapeSource(source.type, source.url)
     scanned = scraped.length
 
-    const [rules, thresholdSetting] = await Promise.all([
+    // Fetch all config once upfront — not inside the per-item loop
+    const [rules, thresholdSetting, aiEnabledSetting] = await Promise.all([
       prisma.capabilityRule.findMany({ where: { active: true } }),
       prisma.setting.findUnique({ where: { key: 'scoring_threshold' } }),
+      prisma.setting.findUnique({ where: { key: 'ai_enabled' } }),
     ])
 
-    const threshold = parseInt(thresholdSetting?.value || '60')
+    const threshold = parseInt(thresholdSetting?.value ?? '60')
+    const aiEnabled = aiEnabledSetting?.value === 'true'
 
-    for (const item of scraped) {
-      // Deduplication
-      const existing = await prisma.opportunity.findUnique({
-        where: { dedupHash: item.dedupHash },
+    // Batch dedup check — one query instead of N
+    const hashes = scraped.map((i) => i.dedupHash)
+    const existing = await prisma.opportunity.findMany({
+      where: { dedupHash: { in: hashes } },
+      select: { dedupHash: true, id: true },
+    })
+    const existingHashes = new Set(existing.map((e) => e.dedupHash))
+
+    if (existing.length > 0) {
+      await prisma.opportunity.updateMany({
+        where: { dedupHash: { in: existing.map((e) => e.dedupHash) } },
+        data: { lastCheckedAt: new Date() },
       })
+    }
 
-      if (existing) {
-        await prisma.opportunity.update({
-          where: { id: existing.id },
-          data: { lastCheckedAt: new Date() },
-        })
-        continue
-      }
+    const newItems = scraped.filter((i) => !existingHashes.has(i.dedupHash))
 
-      // Score the opportunity
+    for (const item of newItems) {
       const fullText = `${item.title} ${item.description}`
       const scoreResult = scoreOpportunity(fullText, rules, item.deadline)
 
-      // Create opportunity
       const opportunity = await prisma.opportunity.create({
         data: {
           title: item.title,
@@ -63,18 +68,10 @@ export async function processSource(source: BidSource): Promise<{
 
       newOpportunities++
 
-      // AI analysis (best-effort)
-      let aiAnalysis = null
-      const aiEnabledSetting = await prisma.setting.findUnique({ where: { key: 'ai_enabled' } })
-      if (aiEnabledSetting?.value === 'true') {
-        aiAnalysis = await analyzeOpportunity(
-          item.title,
-          item.description,
-          scoreResult.matchedTerms
-        )
-      }
+      const aiAnalysis = aiEnabled
+        ? await analyzeOpportunity(item.title, item.description, scoreResult.matchedTerms)
+        : null
 
-      // Save match result
       await prisma.matchResult.create({
         data: {
           opportunityId: opportunity.id,
@@ -85,26 +82,22 @@ export async function processSource(source: BidSource): Promise<{
           recommendation: scoreResult.recommendation,
           aiSummary: aiAnalysis?.summary,
           aiRelevance: aiAnalysis?.relevance,
-          aiKeyRequirements: aiAnalysis?.keyRequirements || [],
+          aiKeyRequirements: aiAnalysis?.keyRequirements ?? [],
           aiProjectType: aiAnalysis?.projectType,
-          aiRisks: aiAnalysis?.risks || [],
+          aiRisks: aiAnalysis?.risks ?? [],
           aiPursuit: aiAnalysis?.pursuitRecommendation,
         },
       })
 
-      // Notify if above threshold
       if (scoreResult.score >= threshold) {
-        const fullOpportunity = await prisma.opportunity.findUnique({
+        const full = await prisma.opportunity.findUnique({
           where: { id: opportunity.id },
           include: { matchResult: true },
         })
-        if (fullOpportunity) {
-          await sendOpportunityNotification(fullOpportunity)
-        }
+        if (full) await sendOpportunityNotification(full)
       }
     }
 
-    // Update source status
     await prisma.bidSource.update({
       where: { id: source.id },
       data: {
@@ -140,11 +133,9 @@ export async function runScanAll(): Promise<void> {
 
   const sources = await prisma.bidSource.findMany({ where: { enabled: true } })
   console.log(`[Scanner] Starting scan of ${sources.length} sources`)
-
   for (const source of sources) {
     console.log(`[Scanner] Processing: ${source.name}`)
     await processSource(source)
   }
-
   console.log('[Scanner] Scan complete')
 }
