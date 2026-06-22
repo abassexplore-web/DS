@@ -1,3 +1,4 @@
+'use client'
 import Link from 'next/link'
 import { TopBar } from '@/components/layout/topbar'
 import { ScoreRing } from '@/components/ui/score-ring'
